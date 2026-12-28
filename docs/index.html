@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css" type="text/css">
+    <link rel="stylesheet" href="https://unpkg.com/sakura.css/css/sakura-vader.css" type="text/css">
+    <title>thebubster's Enmity Plugins</title>
+  </head>
+
+  <body>
+    <h1>thebubster's Enmity Plugins</h1>
+    <p>To install a plugin, click on the "Install plugin" button below.</p>
+    <hr />
+
+    <article>
+      <h2>ServerInfo</h2>
+      <p>1.1.0</p>
+      <blockquote>
+        <p>View detailed server information including owner, creation date, member count, channels, roles, boosts, and cached friends and blocked users.</p>
+      </blockquote>
+      <p><strong>How to use:</strong> Open any server channel and type <code>.serverinfo</code> to view the server details modal.</p>
+      <button data-name="ServerInfo">
+        Install plugin
+      </button>
+    </article>
+
+    <hr />
+    <p>Generated using <a href="https://github.com/enmity-mod/store">enmity-store</a> template.</p>
+
+    <script>
+      const buttons = document.querySelectorAll("button");
+
+      buttons.forEach(button => {
+        button.onclick = () => {
+          location.href = `com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=https://raw.githubusercontent.com/thebubster/emnity-plugins/main/${button.dataset.name}.js`
+        };
+      });      
+    </script>
+  </body>
+</html>
