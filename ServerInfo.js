@@ -11,7 +11,7 @@
     var common = modules.common || {};
     var Dialog = common.Dialog;
     var Toasts = common.Toasts;
-    var Messages = common.Messages;
+    var React = common.React;
     var Patcher = enmity.patcher.create("ServerInfo");
 
     function find() {
@@ -140,8 +140,8 @@
 
     var ServerInfo = {
       name: "ServerInfo",
-      version: "2.0.0",
-      description: "Adds /serverinfo (or typing .serverinfo) to show details about the current server.",
+      version: "2.1.0",
+      description: "Long-press a server icon and tap 'Server Info' (or run /serverinfo) to see details about it.",
       authors: [{ name: "thebubster", id: "0" }],
 
       commands: [
@@ -156,14 +156,86 @@
       ],
 
       onStart: function () {
-        if (!Messages || !Messages.sendMessage) return;
-        Patcher.instead(Messages, "sendMessage", function (self, args, orig) {
-          var msg = args[1];
-          if (msg && typeof msg.content === "string" && msg.content.trim().toLowerCase() === ".serverinfo") {
-            show(currentGuildId(null));
-            return;
+        var sheets = find("openLazy", "hideActionSheet");
+        var rowModule = find("ActionSheetRow");
+        var ActionSheetRow = rowModule && rowModule.ActionSheetRow;
+        if (!sheets || !ActionSheetRow || !React) {
+          console.log(TAG + " action sheet modules not found; use /serverinfo");
+          return;
+        }
+
+        var patched = new WeakSet();
+
+        function isRowGroup(el) {
+          var c = el && el.props && el.props.children;
+          return Array.isArray(c) && c.length > 0 && c.every(function (r) {
+            return r && r.props && typeof r.props.label === "string";
+          });
+        }
+
+        function findGroup(node, depth) {
+          if (!node || depth > 12) return null;
+          if (Array.isArray(node)) {
+            for (var i = 0; i < node.length; i++) {
+              var f = findGroup(node[i], depth + 1);
+              if (f) return f;
+            }
+            return null;
           }
-          return orig.apply(self, args);
+          if (typeof node !== "object") return null;
+          if (isRowGroup(node)) return node;
+          return findGroup(node.props && node.props.children, depth + 1);
+        }
+
+        function inject(result, guildId, sheetKey, depth) {
+          var group = findGroup(result, 0);
+          if (group) {
+            var rows = group.props.children;
+            var already = rows.some(function (r) { return r && r.key === "serverinfo-row"; });
+            if (!already) {
+              rows.splice(Math.min(1, rows.length), 0, React.createElement(ActionSheetRow, {
+                key: "serverinfo-row",
+                label: "Server Info",
+                onPress: function () {
+                  try { sheets.hideActionSheet(sheetKey); } catch (e) {}
+                  setTimeout(function () { show(guildId); }, 350);
+                }
+              }));
+            }
+            return result;
+          }
+
+          // The sheet body is rendered lazily by a nested component; patch it and look again.
+          if (depth < 10 && result && result.type) {
+            var holder = typeof result.type === "function" ? result : (result.type && typeof result.type.type === "function" ? result.type : null);
+            var key = "type";
+            if (holder && !patched.has(holder)) {
+              patched.add(holder);
+              Patcher.after(holder, key, function (self, args, res) {
+                return inject(res, guildId, sheetKey, depth + 1);
+              });
+            }
+          }
+          return result;
+        }
+
+        Patcher.before(sheets, "openLazy", function (self, args) {
+          try {
+            var promise = args[0];
+            var sheetKey = args[1];
+            if (typeof sheetKey !== "string" || sheetKey.indexOf("GuildActionSheet") !== 0) return;
+            if (!promise || typeof promise.then !== "function") return;
+            var guildId = sheetKey.split(":")[1] || (args[2] && args[2].guildId);
+            promise.then(function (instance) {
+              if (!instance || patched.has(instance)) return;
+              patched.add(instance);
+              Patcher.after(instance, "default", function (s, a, res) {
+                return inject(res, guildId, sheetKey, 0);
+              });
+            });
+          } catch (e) {
+            console.log(TAG + " openLazy patch error", e && e.message);
+          }
         });
       },
 

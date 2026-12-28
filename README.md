@@ -22,11 +22,7 @@ https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js
 
 ## Usage
 
-After installing, open any server channel and type:
-
-```
-/serverinfo   (or send: .serverinfo)
-```
+After installing, long-press a server icon and tap **Server Info**. As a fallback you can also run `/serverinfo` in a server channel.
 
 A modal will appear displaying:
 - 🆔 Server ID
@@ -48,7 +44,7 @@ If the plugin doesn't appear after installation:
 
 ## Version
 
-**2.0.0** - Rewritten for Hermes compatibility; adds a `/serverinfo` slash command.
+**2.1.0** - Adds a "Server Info" row to the server long-press menu; keeps `/serverinfo` as a fallback.
 
 ## Support
 
