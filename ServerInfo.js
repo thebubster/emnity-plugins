@@ -186,36 +186,77 @@
           return findGroup(node.props && node.props.children, depth + 1);
         }
 
-        function inject(result, guildId, sheetKey, depth) {
-          var group = findGroup(result, 0);
-          if (group) {
-            var rows = group.props.children;
-            var already = rows.some(function (r) { return r && r.key === "serverinfo-row"; });
-            if (!already) {
-              rows.splice(Math.min(1, rows.length), 0, React.createElement(ActionSheetRow, {
-                key: "serverinfo-row",
-                label: "Server Info",
-                onPress: function () {
-                  try { sheets.hideActionSheet(sheetKey); } catch (e) {}
-                  setTimeout(function () { show(guildId); }, 350);
-                }
-              }));
+        function makeRow(guildId, sheetKey) {
+          var row = React.createElement(ActionSheetRow, {
+            key: "serverinfo-row",
+            label: "Server Info",
+            onPress: function () {
+              try { sheets.hideActionSheet(sheetKey); } catch (e) {}
+              setTimeout(function () { show(guildId); }, 350);
             }
-            return result;
-          }
+          });
+          var Group = rowModule.ActionSheetRowGroup || ActionSheetRow.Group;
+          return Group ? React.createElement(Group, { key: "serverinfo-group" }, row) : row;
+        }
 
-          // The sheet body is rendered lazily by a nested component; patch it and look again.
-          if (depth < 10 && result && result.type) {
-            var holder = typeof result.type === "function" ? result : (result.type && typeof result.type.type === "function" ? result.type : null);
-            var key = "type";
-            if (holder && !patched.has(holder)) {
-              patched.add(holder);
-              Patcher.after(holder, key, function (self, args, res) {
-                return inject(res, guildId, sheetKey, depth + 1);
-              });
+        // Current layout: the actions list is a View whose children are components that all receive a `guild` prop.
+        function findActionsList(node, depth) {
+          if (!node || typeof node !== "object" || depth > 14) return null;
+          if (Array.isArray(node)) {
+            for (var i = 0; i < node.length; i++) {
+              var f = findActionsList(node[i], depth + 1);
+              if (f) return f;
             }
+            return null;
+          }
+          var c = node.props && node.props.children;
+          if (Array.isArray(c)) {
+            var withGuild = c.filter(function (x) { return x && x.props && x.props.guild; });
+            if (withGuild.length >= 3) return c;
+          }
+          return findActionsList(c, depth + 1);
+        }
+
+        function inject(result, guildId, sheetKey) {
+          try {
+            var list = findActionsList(result, 0);
+            if (list) {
+              var has = list.some(function (x) { return x && (x.key === "serverinfo-group" || x.key === "serverinfo-row"); });
+              if (!has) list.splice(Math.min(3, list.length), 0, makeRow(guildId, sheetKey));
+              return result;
+            }
+            // Older layout: a group of labelled rows
+            var group = findGroup(result, 0);
+            if (group) {
+              var rows = group.props.children;
+              if (!rows.some(function (r) { return r && r.key === "serverinfo-row"; })) {
+                rows.splice(Math.min(1, rows.length), 0, makeRow(guildId, sheetKey));
+              }
+            }
+          } catch (e) {
+            console.log(TAG + " inject error", e && e.message);
           }
           return result;
+        }
+
+        function onRender(self, args, res) {
+          var props = args && args[0];
+          var id = props && props.guild && props.guild.id;
+          return id ? inject(res, id, "GuildActionSheet:" + id) : res;
+        }
+
+        // The sheet default export is either a plain function or a React.memo/forwardRef wrapper.
+        function patchInstance(instance) {
+          var def = instance.default;
+          if (typeof def === "function") {
+            Patcher.after(instance, "default", onRender);
+          } else if (def && typeof def.type === "function") {
+            Patcher.after(def, "type", onRender);
+          } else if (def && typeof def.render === "function") {
+            Patcher.after(def, "render", onRender);
+          } else {
+            console.log(TAG + " unknown sheet component shape");
+          }
         }
 
         if (!Patcher) return;
@@ -225,13 +266,10 @@
             var sheetKey = args[1];
             if (typeof sheetKey !== "string" || sheetKey.indexOf("GuildActionSheet") !== 0) return;
             if (!promise || typeof promise.then !== "function") return;
-            var guildId = sheetKey.split(":")[1] || (args[2] && args[2].guildId);
             promise.then(function (instance) {
               if (!instance || patched.has(instance)) return;
               patched.add(instance);
-              Patcher.after(instance, "default", function (s, a, res) {
-                return inject(res, guildId, sheetKey, 0);
-              });
+              patchInstance(instance);
             });
           } catch (e) {
             console.log(TAG + " openLazy patch error", e && e.message);
