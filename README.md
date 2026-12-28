@@ -8,7 +8,7 @@ A plugin for Enmity that displays detailed server information including owner, c
 
 Visit the plugin store page and click the **Install plugin** button:
 
-👉 **[https://thebubster.github.io/enmity-plugins/](https://thebubster.github.io/enmity-plugins/)**
+👉 **[https://thebubster.github.io/emnity-plugins/](https://thebubster.github.io/emnity-plugins/)**
 
 The button will automatically open Enmity and install the plugin.
 

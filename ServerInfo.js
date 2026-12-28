@@ -193,15 +193,7 @@
         try {
           console.log('[ServerInfo] Starting plugin...');
 
-          // Simplified approach: listen for guild selection changes
-          if (SelectedGuildStore && Dialog) {
-            const originalGetGuildId = SelectedGuildStore.getGuildId;
-            if (typeof originalGetGuildId === 'function') {
-              console.log('[ServerInfo] Plugin started successfully');
-            }
-          }
-
-          // Optionally patch Messages for command if available
+          // Intercept ".serverinfo" before it is sent as a message
           if (Messages?.sendMessage && Patcher) {
             try {
               Patcher.instead(Messages, "sendMessage", (self, args, orig) => {
