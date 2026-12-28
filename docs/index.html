@@ -24,19 +24,35 @@
       <button data-name="ServerInfo">
         Install plugin
       </button>
+      <button data-copy="ServerInfo">
+        Copy plugin URL
+      </button>
+      <p><small>If Safari says the address is invalid, the Enmity-patched Discord app isn't registering its link. Tap "Copy plugin URL" and use Install plugin from URL inside Enmity instead.</small></p>
     </article>
 
     <hr />
     <p>Generated using <a href="https://github.com/enmity-mod/store">enmity-store</a> template.</p>
 
     <script>
-      const buttons = document.querySelectorAll("button");
+      const base = "https://raw.githubusercontent.com/thebubster/emnity-plugins/main/";
 
-      buttons.forEach(button => {
+      document.querySelectorAll("button[data-name]").forEach(button => {
         button.onclick = () => {
-          location.href = `com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=https://raw.githubusercontent.com/thebubster/emnity-plugins/main/${button.dataset.name}.js`
+          location.href = `com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=${base}${button.dataset.name}.js`;
         };
-      });      
+      });
+
+      document.querySelectorAll("button[data-copy]").forEach(button => {
+        button.onclick = async () => {
+          const url = `${base}${button.dataset.copy}.js`;
+          try {
+            await navigator.clipboard.writeText(url);
+            button.textContent = "Copied!";
+          } catch (e) {
+            prompt("Copy this URL:", url);
+          }
+        };
+      });
     </script>
   </body>
 </html>
