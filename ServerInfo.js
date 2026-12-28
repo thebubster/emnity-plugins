@@ -1,245 +1,179 @@
-(() => {
+(function () {
+  var TAG = "[ServerInfo]";
   try {
-    // Safe API initialization with fallbacks
-    const registerPlugin =
-      window?.enmity?.plugins?.registerPlugin || globalThis?.registerPlugin;
-
-    if (!registerPlugin) {
-      console.error('[ServerInfo] registerPlugin not found');
+    var enmity = window.enmity;
+    if (!enmity || !enmity.plugins || !enmity.plugins.registerPlugin) {
+      console.log(TAG + " window.enmity not found");
       return;
     }
 
-    // Safe module access with error handling
-    let getByProps, getByName, React, Dialog, Toasts, Messages, Patcher;
+    var modules = enmity.modules;
+    var common = modules.common || {};
+    var Dialog = common.Dialog;
+    var Toasts = common.Toasts;
+    var Messages = common.Messages;
+    var Patcher = enmity.patcher.create("ServerInfo");
 
-    try {
-      getByProps = window?.enmity?.modules?.getByProps;
-      getByName = window?.enmity?.modules?.getByName;
-      React = window?.enmity?.modules?.common?.React;
-      Dialog = window?.enmity?.modules?.common?.Dialog;
-      Toasts = window?.enmity?.modules?.common?.Toasts;
-      Messages = window?.enmity?.modules?.common?.Messages;
-      const patcherModule = window?.enmity?.patcher;
-      Patcher = patcherModule?.create?.("ServerInfo");
-
-      if (!getByProps || !getByName || !Dialog || !Patcher) {
-        console.warn('[ServerInfo] Some core modules unavailable, plugin may have limited functionality');
-      }
-    } catch (e) {
-      console.error('[ServerInfo] Failed to load core modules:', e.message);
-      return;
-    }
-
-    // Store initialization
-    let GuildStore, GuildMemberStore, GuildRoleStore, RelationshipStore, UserStore, ChannelStore, SelectedGuildStore;
-
-    try {
-      GuildStore = getByProps?.("getGuild", "getGuilds");
-      GuildMemberStore = getByProps?.("getMembers", "getMember", "isMember");
-      GuildRoleStore = getByProps?.("getRoles", "getRole");
-      RelationshipStore = getByProps?.("isFriend", "isBlocked", "getRelationships");
-      UserStore = getByProps?.("getUser", "getCurrentUser");
-      ChannelStore = getByProps?.("getChannels", "getChannel");
-      SelectedGuildStore = getByProps?.("getGuildId", "getLastSelectedGuildId");
-    } catch (e) {
-      console.error('[ServerInfo] Failed to initialize stores:', e.message);
-    }
-
-    function resolveUserLabel(guildId, uid) {
+    function find() {
       try {
-        const u = UserStore?.getUser?.(uid);
-        const nick = GuildMemberStore?.getNick?.(guildId, uid);
-        if (u && nick) return `${nick} (@${u.username})`;
-        if (u) return `@${u.username}`;
-        if (nick) return `${nick} (${uid})`;
-        return `ID: ${uid}`;
+        return modules.getByProps.apply(null, arguments);
       } catch (e) {
-        console.warn('[ServerInfo] Error resolving user label:', e.message);
-        return `ID: ${uid}`;
+        return undefined;
       }
     }
 
-    function getGuildDetails(guildId) {
+    var GuildStore = find("getGuild", "getGuilds");
+    var GuildMemberStore = find("getMember", "getNick", "isMember");
+    var GuildMemberCountStore = find("getMemberCount");
+    var GuildRoleStore = find("getRoles", "getRole");
+    var RelationshipStore = find("isFriend", "getRelationships");
+    var UserStore = find("getUser", "getCurrentUser");
+    var ChannelStore = find("getChannel", "getMutableGuildChannelsForGuild") || find("getChannel");
+    var GuildChannelStore = find("getChannels", "getDefaultChannel") || find("getChannels");
+    var SelectedGuildStore = find("getGuildId", "getLastSelectedGuildId");
+    var SelectedChannelStore = find("getChannelId", "getLastSelectedChannelId");
+
+    function toast(text) {
       try {
-        const guild = GuildStore?.getGuild?.(guildId);
-        if (!guild) return null;
+        if (Toasts && Toasts.open) Toasts.open({ content: text });
+      } catch (e) {}
+    }
 
-        const owner = UserStore?.getUser?.(guild.ownerId);
-        const rawMembers = GuildMemberStore?.getMembers?.(guildId);
-        const members = Array.isArray(rawMembers)
-          ? rawMembers
-          : rawMembers && typeof rawMembers === "object"
-            ? Object.values(rawMembers)
-            : [];
+    function userLabel(uid) {
+      var u = UserStore && UserStore.getUser ? UserStore.getUser(uid) : null;
+      if (!u) return "ID: " + uid;
+      return "@" + (u.username || uid);
+    }
 
-        const relationships = RelationshipStore?.getRelationships?.() || {};
-        const friends = [];
-        const blocked = [];
-        const seenIds = new Set();
+    function createdDate(id) {
+      // Discord snowflake: ms since 2015-01-01 is the id >> 22
+      var ms = Math.floor(Number(id) / 4194304) + 1420070400000;
+      return new Date(ms).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
 
-        const checkUser = (uid, relType) => {
-          if (!uid || seenIds.has(uid)) return;
-          seenIds.add(uid);
-          const label = resolveUserLabel(guildId, uid);
-          if (relType === 1) friends.push(label);
-          if (relType === 2) blocked.push(label);
-        };
+    function countRoles(guildId, guild) {
+      var roles = (GuildRoleStore && GuildRoleStore.getRoles && GuildRoleStore.getRoles(guildId)) || guild.roles || {};
+      return roles instanceof Map ? roles.size : Object.keys(roles).length;
+    }
 
-        members.forEach((member) => {
-          const uid = member?.userId || member?.id;
-          if (uid && relationships[uid]) {
-            checkUser(uid, relationships[uid]);
-          }
+    function countChannels(guildId) {
+      try {
+        var all = GuildChannelStore && GuildChannelStore.getChannels && GuildChannelStore.getChannels(guildId);
+        if (!all) return "?";
+        var total = 0;
+        ["SELECTABLE", "VOCAL"].forEach(function (key) {
+          if (Array.isArray(all[key])) total += all[key].length;
         });
-
-        Object.entries(relationships).forEach(([userId, type]) => {
-          if (GuildMemberStore?.isMember?.(guildId, userId)) {
-            checkUser(userId, type);
-          }
-        });
-
-        let createdDate = "Unknown";
-        try {
-          const createdTimestamp = Number(
-            (BigInt(guild.id) >> BigInt(22)) + BigInt(1420070400000)
-          );
-          createdDate = new Date(createdTimestamp).toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-        } catch (_) {}
-
-        const rolesObj = GuildRoleStore?.getRoles?.(guildId) || guild.roles || {};
-        const rolesCount =
-          rolesObj instanceof Map ? rolesObj.size : Object.keys(rolesObj).length;
-
-        const allChannels = ChannelStore?.getChannels?.(guildId);
-        const channelCount =
-          allChannels?.SELECTABLE?.length ??
-          Object.values(allChannels || {}).filter((c) => c?.guild_id === guildId).length;
-
-        return {
-          guild,
-          ownerName: owner ? `@${owner.username} (${guild.ownerId})` : guild.ownerId,
-          createdDate,
-          memberCount: guild.memberCount || members.length || "Unknown",
-          rolesCount,
-          channelCount,
-          boostTier: guild.premiumTier || 0,
-          boostCount: guild.premiumSubscriberCount || 0,
-          friends,
-          blocked,
-        };
+        return total;
       } catch (e) {
-        console.error('[ServerInfo] Error getting guild details:', e.message);
-        return null;
+        return "?";
       }
     }
 
-    function openServerInfoModal(guildId) {
+    function relationships(guildId) {
+      var friends = [];
+      var blocked = [];
       try {
-        const info = getGuildDetails(guildId);
-        if (!info) {
-          Toasts?.open?.({ content: "Could not load server info." });
-          return;
-        }
-
-        const {
-          guild,
-          ownerName,
-          createdDate,
-          memberCount,
-          rolesCount,
-          channelCount,
-          boostTier,
-          boostCount,
-          friends,
-          blocked,
-        } = info;
-
-        const summaryText = [
-          `🆔 Server ID: ${guild.id}`,
-          `👑 Owner: ${ownerName}`,
-          `📅 Created: ${createdDate}`,
-          `👥 Members: ${memberCount}`,
-          `💬 Channels: ${channelCount} | 🏷️ Roles: ${rolesCount}`,
-          `🚀 Boosts: Level ${boostTier} (${boostCount} boosts)`,
-          guild.description ? `\n📝 Description:\n${guild.description}` : null,
-          `\n🤝 Friends in Server (${friends.length}):\n${friends.length > 0 ? friends.join(", ") : "None cached"}`,
-          `\n🚫 Blocked Users in Server (${blocked.length}):\n${blocked.length > 0 ? blocked.join(", ") : "None cached"}`,
-        ]
-          .filter(Boolean)
-          .join("\n");
-
-        Dialog?.show?.({
-          title: guild.name,
-          body: summaryText,
-          confirmText: "Close",
+        var rels = (RelationshipStore && RelationshipStore.getRelationships && RelationshipStore.getRelationships()) || {};
+        var entries = rels instanceof Map ? Array.from(rels.entries()) : Object.keys(rels).map(function (k) { return [k, rels[k]]; });
+        entries.forEach(function (entry) {
+          var uid = entry[0];
+          var type = entry[1];
+          if (type !== 1 && type !== 2) return;
+          if (GuildMemberStore && GuildMemberStore.isMember && !GuildMemberStore.isMember(guildId, uid)) return;
+          (type === 1 ? friends : blocked).push(userLabel(uid));
         });
       } catch (e) {
-        console.error('[ServerInfo] Error opening modal:', e.message);
-        Toasts?.open?.({ content: "Error displaying server info." });
+        console.log(TAG + " relationships error", e && e.message);
       }
+      return { friends: friends, blocked: blocked };
     }
 
-    const ServerInfoPlugin = {
+    function buildSummary(guildId) {
+      var guild = GuildStore && GuildStore.getGuild ? GuildStore.getGuild(guildId) : null;
+      if (!guild) return null;
+
+      var members = GuildMemberCountStore && GuildMemberCountStore.getMemberCount
+        ? GuildMemberCountStore.getMemberCount(guildId)
+        : guild.memberCount;
+      var rel = relationships(guildId);
+      var lines = [
+        "Server ID: " + guild.id,
+        "Owner: " + userLabel(guild.ownerId),
+        "Created: " + createdDate(guild.id),
+        "Members: " + (members || "Unknown"),
+        "Channels: " + countChannels(guildId) + " | Roles: " + countRoles(guildId, guild),
+        "Boosts: Level " + (guild.premiumTier || 0) + " (" + (guild.premiumSubscriberCount || 0) + " boosts)"
+      ];
+      if (guild.description) lines.push("", "Description:", guild.description);
+      lines.push("", "Friends in server (" + rel.friends.length + "):", rel.friends.length ? rel.friends.join(", ") : "None");
+      lines.push("", "Blocked in server (" + rel.blocked.length + "):", rel.blocked.length ? rel.blocked.join(", ") : "None");
+      return { title: guild.name, body: lines.join("\n") };
+    }
+
+    function currentGuildId(message) {
+      var id = message && message.guild && message.guild.id;
+      if (id) return id;
+      id = SelectedGuildStore && SelectedGuildStore.getGuildId && SelectedGuildStore.getGuildId();
+      if (id) return id;
+      var channelId = (message && message.channel && message.channel.id) ||
+        (SelectedChannelStore && SelectedChannelStore.getChannelId && SelectedChannelStore.getChannelId());
+      var channel = channelId && ChannelStore && ChannelStore.getChannel ? ChannelStore.getChannel(channelId) : null;
+      return channel ? channel.guild_id : null;
+    }
+
+    function show(guildId) {
+      if (!guildId) return toast("Open a server channel first.");
+      var info;
+      try {
+        info = buildSummary(guildId);
+      } catch (e) {
+        console.log(TAG + " build error", e && e.message);
+      }
+      if (!info) return toast("Could not load server info.");
+      Dialog.show({ title: info.title, body: info.body, confirmText: "Close" });
+    }
+
+    var ServerInfo = {
       name: "ServerInfo",
-      version: "1.1.0",
-      description: "View detailed server info, friends, and blocked users in a server.",
-      authors: [{ name: "Custom Port", id: "000000000000000000" }],
+      version: "2.0.0",
+      description: "Adds /serverinfo (or typing .serverinfo) to show details about the current server.",
+      authors: [{ name: "thebubster", id: "0" }],
 
-      onStart() {
-        try {
-          console.log('[ServerInfo] Starting plugin...');
-
-          // Intercept ".serverinfo" before it is sent as a message
-          if (Messages?.sendMessage && Patcher) {
-            try {
-              Patcher.instead(Messages, "sendMessage", (self, args, orig) => {
-                try {
-                  const [, msg] = args;
-                  if (msg?.content?.trim().toLowerCase() === ".serverinfo") {
-                    const guildId = SelectedGuildStore?.getGuildId?.();
-                    if (guildId) {
-                      openServerInfoModal(guildId);
-                      return; // Prevent message from sending
-                    } else {
-                      Toasts?.open?.({ content: "Open a server channel first." });
-                      return;
-                    }
-                  }
-                  return orig.apply(self, args);
-                } catch (e) {
-                  console.error('[ServerInfo] Error in sendMessage patch:', e.message);
-                  return orig.apply(self, args);
-                }
-              });
-              console.log('[ServerInfo] Message command patch applied');
-            } catch (e) {
-              console.warn('[ServerInfo] Failed to patch Messages:', e.message);
-            }
+      commands: [
+        {
+          name: "serverinfo",
+          description: "Show information about the current server",
+          options: [],
+          execute: function (args, message) {
+            show(currentGuildId(message));
           }
-        } catch (e) {
-          console.error('[ServerInfo] Error during onStart:', e.message);
         }
+      ],
+
+      onStart: function () {
+        if (!Messages || !Messages.sendMessage) return;
+        Patcher.instead(Messages, "sendMessage", function (self, args, orig) {
+          var msg = args[1];
+          if (msg && typeof msg.content === "string" && msg.content.trim().toLowerCase() === ".serverinfo") {
+            show(currentGuildId(null));
+            return;
+          }
+          return orig.apply(self, args);
+        });
       },
 
-      onStop() {
-        try {
-          if (Patcher?.unpatchAll) {
-            Patcher.unpatchAll();
-            console.log('[ServerInfo] Plugin stopped, patches removed');
-          }
-        } catch (e) {
-          console.error('[ServerInfo] Error during onStop:', e.message);
-        }
-      },
+      onStop: function () {
+        Patcher.unpatchAll();
+      }
     };
 
-    registerPlugin(ServerInfoPlugin);
-    console.log('[ServerInfo] Plugin registered successfully');
+    enmity.plugins.registerPlugin(ServerInfo);
   } catch (e) {
-    console.error('[ServerInfo] Fatal error initializing plugin:', e.message, e.stack);
+    console.log(TAG + " failed to load", e && e.message);
   }
 })();

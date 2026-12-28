@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js
 After installing, open any server channel and type:
 
 ```
-.serverinfo
+/serverinfo   (or send: .serverinfo)
 ```
 
 A modal will appear displaying:
@@ -48,7 +48,7 @@ If the plugin doesn't appear after installation:
 
 ## Version
 
-**1.1.0** - Compatible with current Enmity builds with improved error handling and stability.
+**2.0.0** - Rewritten for Hermes compatibility; adds a `/serverinfo` slash command.
 
 ## Support
 
