@@ -160,6 +160,7 @@
         var ActionSheetRow = rowModule && rowModule.ActionSheetRow;
         if (!sheets || !ActionSheetRow || !React) {
           console.log(TAG + " action sheet modules not found; use /serverinfo");
+          toast("ServerInfo: menu modules not found. Use /serverinfo.");
           return;
         }
 
@@ -217,6 +218,22 @@
           return findActionsList(c, depth + 1);
         }
 
+        var warned = false;
+
+        function findAnyList(node, depth) {
+          if (!node || typeof node !== "object" || depth > 14) return null;
+          if (Array.isArray(node)) {
+            var els = node.filter(function (x) { return x && typeof x === "object" && x.props; });
+            if (els.length >= 3) return node;
+            for (var i = 0; i < node.length; i++) {
+              var f = findAnyList(node[i], depth + 1);
+              if (f) return f;
+            }
+            return null;
+          }
+          return findAnyList(node.props && node.props.children, depth + 1);
+        }
+
         function inject(result, guildId, sheetKey) {
           try {
             var list = findActionsList(result, 0);
@@ -232,6 +249,18 @@
               if (!rows.some(function (r) { return r && r.key === "serverinfo-row"; })) {
                 rows.splice(Math.min(1, rows.length), 0, makeRow(guildId, sheetKey));
               }
+              return result;
+            }
+            // Last resort: any list of three or more sibling elements
+            var any = findAnyList(result, 0);
+            if (any) {
+              var dup = any.some(function (x) { return x && (x.key === "serverinfo-group" || x.key === "serverinfo-row"); });
+              if (!dup) any.splice(Math.min(3, any.length), 0, makeRow(guildId, sheetKey));
+              return result;
+            }
+            if (!warned) {
+              warned = true;
+              toast("ServerInfo: couldn't add the menu row. Use /serverinfo.");
             }
           } catch (e) {
             console.log(TAG + " inject error", e && e.message);
@@ -256,6 +285,7 @@
             Patcher.after(def, "render", onRender);
           } else {
             console.log(TAG + " unknown sheet component shape");
+            toast("ServerInfo: unknown menu shape. Use /serverinfo.");
           }
         }
 
