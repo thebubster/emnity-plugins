@@ -1,19 +1,55 @@
-# Enmity Server Info plugin
+# Enmity Server Info Plugin
 
-## Install
+A plugin for Enmity that displays detailed server information including owner, creation date, member count, channels, roles, boosts, and cached friends and blocked users.
 
-On iOS, tap **Install Server Info** below and confirm the install prompt in Discord/Enmity:
+## Installation
 
-[Install Server Info](com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js)
+### Option 1: One-Click Install (Recommended)
 
-If the button does not open Enmity, copy this direct JavaScript URL and use Enmity's **Install plugin from URL** option:
+Visit the plugin store page and click the **Install plugin** button:
+
+👉 **[https://thebubster.github.io/enmity-plugins/](https://thebubster.github.io/enmity-plugins/)**
+
+The button will automatically open Enmity and install the plugin.
+
+### Option 2: Direct Plugin URL
+
+Copy this URL and use Enmity's **Install plugin from URL** option:
 
 ```text
 https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js
 ```
 
-This is the plugin file URL, not the GitHub repository or `blob` page. After installation, look for **Server Info** in a server's action sheet, or type `.serverinfo` in a server channel.
+## Usage
 
-## What it does
+After installing, open any server channel and type:
 
-Shows server details such as owner, creation date, member/channel/role counts, boosts, and cached friends and blocked users.
+```
+.serverinfo
+```
+
+A modal will appear displaying:
+- 🆔 Server ID
+- 👑 Owner name and ID
+- 📅 Creation date
+- 👥 Member count
+- 💬 Channel and role counts
+- 🚀 Boost level and count
+- 📝 Server description (if available)
+- 🤝 Cached friends in the server
+- 🚫 Cached blocked users in the server
+
+## Troubleshooting
+
+If the plugin doesn't appear after installation:
+1. Restart the Discord/Enmity app
+2. Check Enmity's console for `[ServerInfo]` logs
+3. Ensure you're using the latest version of Enmity
+
+## Version
+
+**1.1.0** - Compatible with current Enmity builds with improved error handling and stability.
+
+## Support
+
+If you encounter issues, please check the console logs (look for `[ServerInfo]` prefix) for debugging information.
