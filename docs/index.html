@@ -38,7 +38,12 @@
 
       document.querySelectorAll("button[data-name]").forEach(button => {
         button.onclick = () => {
-          location.href = `com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=${base}${button.dataset.name}.js`;
+          const query = `enmity?id=-1&command=install-plugin&params=${base}${button.dataset.name}.js`;
+          // Sideloaded Discord builds may only register the short "discord" scheme.
+          location.href = `discord://${query}`;
+          setTimeout(() => {
+            if (!document.hidden) location.href = `com.hammerandchisel.discord://${query}`;
+          }, 1500);
         };
       });
 
