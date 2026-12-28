@@ -7,12 +7,10 @@
       return;
     }
 
-    var modules = enmity.modules;
-    var common = modules.common || {};
-    var Dialog = common.Dialog;
-    var Toasts = common.Toasts;
-    var React = common.React;
-    var Patcher = enmity.patcher.create("ServerInfo");
+    var modules, common, Dialog, Toasts, React, Patcher;
+    var GuildStore, GuildMemberStore, GuildMemberCountStore, GuildRoleStore, RelationshipStore;
+    var UserStore, ChannelStore, GuildChannelStore, SelectedGuildStore, SelectedChannelStore;
+    var ready = false;
 
     function find() {
       try {
@@ -22,16 +20,32 @@
       }
     }
 
-    var GuildStore = find("getGuild", "getGuilds");
-    var GuildMemberStore = find("getMember", "getNick", "isMember");
-    var GuildMemberCountStore = find("getMemberCount");
-    var GuildRoleStore = find("getRoles", "getRole");
-    var RelationshipStore = find("isFriend", "getRelationships");
-    var UserStore = find("getUser", "getCurrentUser");
-    var ChannelStore = find("getChannel", "getMutableGuildChannelsForGuild") || find("getChannel");
-    var GuildChannelStore = find("getChannels", "getDefaultChannel") || find("getChannels");
-    var SelectedGuildStore = find("getGuildId", "getLastSelectedGuildId");
-    var SelectedChannelStore = find("getChannelId", "getLastSelectedChannelId");
+    // Module lookups run lazily so a failure here can never stop the plugin from registering.
+    function init() {
+      if (ready) return;
+      ready = true;
+      modules = enmity.modules || {};
+      common = modules.common || {};
+      Dialog = common.Dialog;
+      Toasts = common.Toasts;
+      React = common.React;
+      try {
+        Patcher = enmity.patcher.create("ServerInfo");
+      } catch (e) {
+        console.log(TAG + " patcher unavailable", e && e.message);
+      }
+
+      GuildStore = find("getGuild", "getGuilds");
+      GuildMemberStore = find("getMember", "getNick", "isMember");
+      GuildMemberCountStore = find("getMemberCount");
+      GuildRoleStore = find("getRoles", "getRole");
+      RelationshipStore = find("isFriend", "getRelationships");
+      UserStore = find("getUser", "getCurrentUser");
+      ChannelStore = find("getChannel", "getMutableGuildChannelsForGuild") || find("getChannel");
+      GuildChannelStore = find("getChannels", "getDefaultChannel") || find("getChannels");
+      SelectedGuildStore = find("getGuildId", "getLastSelectedGuildId");
+      SelectedChannelStore = find("getChannelId", "getLastSelectedChannelId");
+    }
 
     function toast(text) {
       try {
@@ -127,6 +141,8 @@
     }
 
     function show(guildId) {
+      init();
+      if (!Dialog || !Dialog.show) return console.log(TAG + " Dialog module not found");
       if (!guildId) return toast("Open a server channel first.");
       var info;
       try {
@@ -138,24 +154,7 @@
       Dialog.show({ title: info.title, body: info.body, confirmText: "Close" });
     }
 
-    var ServerInfo = {
-      name: "ServerInfo",
-      version: "2.1.0",
-      description: "Long-press a server icon and tap 'Server Info' (or run /serverinfo) to see details about it.",
-      authors: [{ name: "thebubster", id: "0" }],
-
-      commands: [
-        {
-          name: "serverinfo",
-          description: "Show information about the current server",
-          options: [],
-          execute: function (args, message) {
-            show(currentGuildId(message));
-          }
-        }
-      ],
-
-      onStart: function () {
+    function setup() {
         var sheets = find("openLazy", "hideActionSheet");
         var rowModule = find("ActionSheetRow");
         var ActionSheetRow = rowModule && rowModule.ActionSheetRow;
@@ -219,6 +218,7 @@
           return result;
         }
 
+        if (!Patcher) return;
         Patcher.before(sheets, "openLazy", function (self, args) {
           try {
             var promise = args[0];
@@ -237,10 +237,35 @@
             console.log(TAG + " openLazy patch error", e && e.message);
           }
         });
-      },
+      }
 
+    var ServerInfo = {
+      name: "ServerInfo",
+      version: "2.1.0",
+      description: "Long-press a server icon and tap 'Server Info' (or run /serverinfo) to see details about it.",
+      authors: [{ name: "thebubster", id: "0" }],
+
+      commands: [
+        {
+          name: "serverinfo",
+          description: "Show information about the current server",
+          options: [],
+          execute: function (args, message) {
+            show(currentGuildId(message));
+          }
+        }
+      ],
+
+      onStart: function () {
+        try {
+          init();
+          setup();
+        } catch (e) {
+          console.log(TAG + " onStart failed", e && e.message);
+        }
+      },
       onStop: function () {
-        Patcher.unpatchAll();
+        if (Patcher) Patcher.unpatchAll();
       }
     };
 
