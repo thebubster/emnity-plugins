@@ -1,15 +1,19 @@
-# emnity-plugins
+# Enmity Server Info plugin
 
-## Server Info
+## Install
 
-Copy this direct plugin URL and add it in Enmity using **Install plugin from URL**:
+On iOS, tap **Install Server Info** below and confirm the install prompt in Discord/Enmity:
+
+[Install Server Info](com.hammerandchisel.discord://enmity?id=-1&command=install-plugin&params=https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js)
+
+If the button does not open Enmity, copy this direct JavaScript URL and use Enmity's **Install plugin from URL** option:
 
 ```text
 https://raw.githubusercontent.com/thebubster/emnity-plugins/main/ServerInfo.js
 ```
 
-Or tap to open the Enmity install link:
+This is the plugin file URL, not the GitHub repository or `blob` page. After installation, look for **Server Info** in a server's action sheet, or type `.serverinfo` in a server channel.
 
-[Install Server Info in Enmity](enmity://enmity?id=-1&command=install-plugin&params=https%3A%2F%2Fraw.githubusercontent.com%2Fthebubster%2Femnity-plugins%2Fmain%2FServerInfo.js)
+## What it does
 
-The plugin is intended to show server details, including the owner, creation date, member/channel/role counts, boosts, and cached friends and blocked users. After installing, open a server and use its action sheet's **Server Info** item (or type `.serverinfo` in a server channel).
+Shows server details such as owner, creation date, member/channel/role counts, boosts, and cached friends and blocked users.
